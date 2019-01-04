@@ -100,4 +100,4 @@ a.PROPAGATION_REQUIRED 如果存在一个事务，则支持当前事务，如果
 默认情况下：事务只有遇到运行期异常时才会回滚，而在遇到检查型异常时不会回滚。也可以自己设置哪些运行期异常回滚，哪些检查其异常不回滚。
 
 上面讲到的调用PlatformTransactionManager接口的getTransaction()的方法得到的是TransactionStatus接口的一个实现，这个接口的内容如下： 可以发现这个接口描述的是一些处理事务提供简单的控制事务执行和查询事务状态的方法，在回滚或提交的时候需要应用对应的事务状态。
-
+参考博客：https://blog.csdn.net/zbw18297786698/article/details/53240797
