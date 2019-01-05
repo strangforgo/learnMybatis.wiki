@@ -1,1 +1,200 @@
-fhdajshf
+JDBC:Java Data Base Connectivity java数据库连接：是java数据库连接技术的简称，提供连接各种常用数据库的能力。
+首先了解下传统的JDBC代码，看看代码是如何与数据库进行交互的：
+package com.utils;
+
+import java.sql.Connection;            //负责连接数据库并担任传送数据的任务
+
+import java.sql.DriverManager;         //依据数据库不同，管理JDBC驱动
+
+import java.sql.PreparedStatement;     //负责执行SQL语句
+//该类优于import java.sql.Statement的原因是：https://www.cnblogs.com/kuangwong/p/6250194.html
+
+import java.sql.ResultSet;             //负责保存PreparedStatement执行后所产生的查询结果
+
+import java.sql.SQLException;
+
+/**
+ * @ClassName: JdbcTest
+ * @Description: TODO(原始的JDBC操作数据库)
+ * @author warcaft
+ * @date 2015-6-27 下午3:31:22
+ * 
+ */
+public class JdbcTest {
+    public static void main(String[] args) {
+
+        // 数据库连接
+        Connection connection = null;
+        // 预编译的Statement，使用预编译的Statement提高数据库性能
+        PreparedStatement preparedStatement = null;
+        // 结果 集
+        ResultSet resultSet = null;
+
+        try {
+            // 加载数据库驱动
+            Class.forName("com.mysql.jdbc.Driver");
+
+            // 通过驱动管理类获取数据库链接
+            connection = DriverManager
+                    .getConnection(
+                            "jdbc:mysql://localhost:3306/mybatis?characterEncoding=utf-8",
+                            "root", "root");
+            // 定义sql语句 ?表示占位符
+            String sql = "select * from t_user where username = ?";
+            // 获取预处理statement
+            preparedStatement = connection.prepareStatement(sql);
+            // 设置参数，第一个参数为sql语句中参数的序号（从1开始），第二个参数为设置的参数值
+            preparedStatement.setString(1, "王五");
+            // 向数据库发出sql执行查询，查询出结果集
+            resultSet = preparedStatement.executeQuery();
+            // 遍历查询结果集
+            while (resultSet.next()) {
+                System.out.println(resultSet.getString("id") + "  "
+                        + resultSet.getString("username"));
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        } finally {
+            // 释放资源
+            if (resultSet != null) {
+                try {
+                    resultSet.close();
+                } catch (SQLException e) {
+                    // TODO Auto-generated catch block
+                    e.printStackTrace();
+                }
+            }
+            if (preparedStatement != null) {
+                try {
+                    preparedStatement.close();
+                } catch (SQLException e) {
+                    // TODO Auto-generated catch block
+                    e.printStackTrace();
+                }
+            }
+            if (connection != null) {
+                try {
+                    connection.close();
+                } catch (SQLException e) {
+                    // TODO Auto-generated catch block
+                    e.printStackTrace();
+                }
+            }
+
+        }
+
+    }
+}
+传统的JDBC对数据库的操作方式是：
+1、加载JDBC驱动
+2、与数据库建立连接
+3、发送SQL语句，并得到返回结果
+4、处理返回结果
+5、释放资源
+可以参考博文：https://www.cnblogs.com/StarKL/p/6165717.html
+
+上述代码的问题总结：
+问题：数据库连接，使用时就创建，不使用立即释放，对数据库进行频繁连接开启和关闭，造成数据库资源浪费，影响数据库性能。
+解决方案：使用数据库连接池管理数据库连接
+
+问题：将SQL语句硬编码到java代码中，如果SQL语句修改，需要重新编译代码，不利于系统维护
+解决方案：将SQL语句配置在xml文件中，即使SQL变化，不需要对java代码进行重新编译
+
+问题：向preparedStatement中设置参数，对占位符位置和设置参数值，硬编码在java代码中，不利于系统维护
+解决方案：将SQL语句及占位符号和参数全部配置在xml中
+
+问题:从resutSet中遍历结果集数据时，存在硬编码，将获取表的字段进行硬编码，不利于系统维护
+解决方案：将查询的结果集，自动映射成java对象。
+
+再看看MyBatis框架干了些什么事：
+1、对JDBC操作数据库的过程进行封装，使开发者只需要关注SQL本身，而不需要花费精力去处理例如注册驱动、创建connection/创建statement/手动设置参数、结果集检索等JDBC繁杂的过程代码。
+2、MyBatis通过xml或注解的方式将要执行的各种statement（statement、preparedStatemnt、CallableStatement）配置起来，并通过java对象和statement中的SQL进行映射生成最终执行的SQL语句，最后由MyBatis框架执行SQL并将结果映射成java对象并返回。
+
+如何使用MyBatis
+1、MyBatis配置
+SqlMapConfig.xml，此文件作为mybatis的全局配置文件，配置了mybatis的运行环境等信息。
+mapper.xml文件即sql映射文件，文件中配置了操作数据库的sql语句。此文件需要在SqlMapConfig.xml中加载。
+在舜宇项目中，又存在什么地方呢：
+
+2.通过mybatis环境等配置信息构造SqlSessionFactory即会话工厂
+3.由会话工厂创建sqlSession即会话，操作数据库需要通过sqlSession进行。
+4.mybatis底层自定义了Executor执行器接口操作数据库，Executor接口有两个实现，一个是基本执行器、一个是缓存执行器。
+5.Mapped Statement也是mybatis一个底层封装对象，它包装了mybatis配置信息及sql映射信息等。mapper.xml文件中一个sql对应一个Mapped Statement对象，sql的id即是Mapped statement的id。
+6.Mapped Statement对sql执行输入参数进行定义，包括HashMap、基本类型、pojo，Executor通过Mapped Statement在执行sql前将输入的java对象映射至sql中，输入参数映射就是jdbc编程中对preparedStatement设置参数。
+7.Mapped Statement对sql执行输出结果进行定义，包括HashMap、基本类型、pojo，Executor通过Mapped Statement在执行sql后将输出结果映射至java对象中，输出结果映射过程相当于jdbc编程中对结果的解析处理过程。
+
+配置文件的内容：
+映射文件：该文件就是配置SQL实现语句
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- namespace命名空间,作用就是对sql进行分类化的管理,理解为sql隔离
+    注意:使用mapper代理开发时，namespace有特殊作用
+ -->
+<mapper namespace="test">
+<!-- 在映射文件中配置很多sql语句 -->
+<!-- 需求：通过Id查询用户表的记录 -->
+<!-- 通过SELECT执行数据库查询 
+    id:标识映射文件中的sql，称为statement的id;
+        将sql语句封装在mapperStatement的对象中，所以Id称为Statement的id;
+    parameterType:指定输入参数的类型,这里指定int型
+    #{}:表示一个占位符;
+    #{id}:其中Id表示接收输入的参数，参数名称就是Id,如果输入参数是简单类型，#{}中的参数名可以任意，可以是value或者其它名称;
+    resultType:指定sql输出结果所映射的java对象类型,select指定resultType表示将单条记录映射成java对象。
+-->
+<select id="findUserById" parameterType="int" resultType="com.mybatis.entity.User" >
+    select * from t_user where id=#{id}
+</select>
+<!-- 根据用户名称模糊查询用户信息,可能返回多条数据
+    resultType:指定的就是单条记录所映射的java类型;
+    ${}:表示拼接sql字符串，将接收到的参数内容不加任何修饰拼接在sql中.
+    使用${}拼接sql，可能会引起sql注入
+    ${value}:接收输入参数的内容，如果传入的是简单类型,${}中只能使用value
+ -->
+<select id="findUserByName" parameterType="java.lang.String" resultType="com.mybatis.entity.User" >
+    select * from t_user where username LIKE '%${value}%'
+</select>
+<!-- 添加用户 
+parameterType:指定输入的参数类型是pojo(包括用户信息);
+#{}中指定pojo的属性名称，接收到pojo对象的属性值    ,mybatis通过OGNL(类似struts2的OGNL)获取对象的属性值
+-->
+<insert id="insertUser" parameterType="com.mybatis.entity.User" >
+    <!-- 
+        将insert插入的数据的主键返回到User对象中;
+        select last_insert_id():得到刚insert进去记录的主键值，只适用于自增主键;
+        keyProperty:将查询到的主键值，设置到parameterType指定的对象的那个属性
+        order:select last_insert_id()执行顺序，相对于insert语句来说它的执行顺序。
+        resultType:指定select last_insert_id()的结果类型;
+     -->
+    <selectKey keyProperty="id" order="AFTER" resultType="java.lang.Integer">
+        select last_insert_id()
+    </selectKey>
+    <!-- 
+        使用mysql的uuid()，实现非自增主键的返回。
+        执行过程:通过uuid()得到主键，将主键设置到user对象的Id的属性中，其次，在insert执行时，从user对象中取出Id属性值;
+     <selectKey keyProperty="id" order="BEFORE" resultType="java.lang.String">
+        select uuid()
+    </selectKey>
+        insert into t_user (id,username,birthday,sex,address) values(#{id},#{username},#{birthday},#{sex},#{address})
+     -->
+    insert into t_user (username,birthday,sex,address) values(#{username},#{birthday},#{sex},#{address})
+</insert>
+<!-- 删除用户 
+    根据ID删除用户,需要输入Id值
+-->
+    <delete id="deleteUser" parameterType="java.lang.Integer">
+        delete from t_user where id=#{id}
+    </delete>
+<!-- 更新用户 
+    需要传入用户的Id和用户的更新信息
+    parameterType:指定User对象，包括Id和用户的更新信息,注意：Id是必须存在的
+    #{id}:从输入的User对象中获取Id的属性值
+-->
+<update id="updateUser" parameterType="com.mybatis.entity.User">
+    update t_user set username=#{username},birthday=#{birthday},sex=#{sex},address=#{address} 
+    where id=#{id}
+</update>
+</mapper>
+
+
