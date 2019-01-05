@@ -1,0 +1,14 @@
+1.输入映射：
+通过parameterType指定输入参数的类型，类型可以是简单类型、hashmap、pojo的包装类型。
+2.输出映射
+涉及两种输出映射类型：
+resultType:使用resultType进行输出映射，只有查询出来的列名和pojo中的属性名一致，该列才可以映射成功。
+如果查询出来的列名和pojo中的属性名全部不一致，没有创建pojo对象
+只要查询出来的列名和pojo中的属性有一个一致，就会创建pojo对象。
+
+resultMap:
+mybatis中使用resultMap完成高级输出结果映射
+使用方法：定义resultMap 使用resultMap作为statement的输出映射类型
+
+用resultType进行输出映射，只有查询出来的列名和pojo中的属性名一致，该列才可以映射成功。
+如果查询出来的列名和pojo的属性名不一致，通过定义一个resultMap对列名和pojo属性名之间作一个映射关系。
