@@ -1,2 +1,198 @@
-
+该方法是把为什么使用Mybatis里的MybatisService的方法拆成了Dao接口和Dao实现类
 原始Dao开发方法：
+Dao接口类UserDAO.java
+
+package com.mybatis.dao;
+import java.util.List;
+import com.mybatis.entity.User;
+/**
+ * 
+ * @ClassName: UserDAO
+ * @Description: TODO(用户管理DAO接口)
+ * @author warcaft
+ * @date 2015-6-27 下午10:23:42
+ * 
+ */
+public interface UserDAO {
+    /** 根据ID查询用户信息*/
+    public User findUserById(Integer id);
+
+    /**根据用户名称模糊查询用户信息*/
+    public List<User>  findUserByName(String username);
+
+    /** 添加用户*/
+    public void insertUser(User user);
+
+    /** 根据ID删除用户*/
+    public void deleteUser(Integer id);
+
+    /** 根据ID更新用户*/
+    public void updateUser(User user);
+}
+
+dao实现类UserDaoImpl.java
+
+package com.mybatis.dao;
+import java.util.List;
+import org.apache.ibatis.session.SqlSession;
+import org.apache.ibatis.session.SqlSessionFactory;
+import com.mybatis.entity.User;
+/**
+ * 
+ * @ClassName: UserDaoImpl
+ * @Description: TODO(用户管理接口的实现类)
+ * @author warcaft
+ * @date 2015-6-27 下午10:29:35
+ * 
+ */
+public class UserDaoImpl implements UserDAO {
+    private SqlSessionFactory sqlSessionFactory;
+    // 需要向dao实现类中注入SqlSessionFactory
+    // 通过构造方法注入
+    public UserDaoImpl(SqlSessionFactory sqlSessionFactory) {
+        this.sqlSessionFactory = sqlSessionFactory;
+    }
+
+    @Override
+    public User findUserById(Integer id) {
+        SqlSession sqlSession = sqlSessionFactory.openSession();
+        User user = sqlSession.selectOne("test.findUserById", id);
+        // 释放资源
+        sqlSession.close();
+        return user;
+    }
+
+    @Override
+    public List<User> findUserByName(String username) {
+        SqlSession sqlSession = sqlSessionFactory.openSession();
+        List<User> list = sqlSession
+                .selectList("test.findUserByName", username);
+
+        // 提交事务
+        sqlSession.commit();
+        // 释放资源
+        sqlSession.close();
+        return list;
+    }
+
+    @Override
+    public void insertUser(User user) {
+        SqlSession sqlSession = sqlSessionFactory.openSession();
+        // 执行插入操作
+        sqlSession.insert("test.insertUser", user);
+        // 提交事务
+        sqlSession.commit();
+        // 释放资源
+        sqlSession.close();
+    }
+
+    @Override
+    public void deleteUser(Integer id) {
+        SqlSession sqlSession = sqlSessionFactory.openSession();
+        // 执行插入操作
+        sqlSession.delete("test.deleteUser", id);
+        // 提交事务
+        sqlSession.commit();
+        // 释放资源
+        sqlSession.close();
+    }
+
+    @Override
+    public void updateUser(User user) {
+        SqlSession sqlSession = sqlSessionFactory.openSession();
+        // 执行插入操作
+        sqlSession.update("test.updateUser", user);
+        // 提交事务
+        sqlSession.commit();
+        // 释放资源
+        sqlSession.close();
+    }
+}
+
+JunitTest测试UserDaoImplTest.java
+
+package com.mybatis.dao.test;
+import java.io.InputStream;
+import java.util.Date;
+import java.util.List;
+import org.apache.ibatis.io.Resources;
+import org.apache.ibatis.session.SqlSessionFactory;
+import org.apache.ibatis.session.SqlSessionFactoryBuilder;
+import org.junit.Before;
+import org.junit.Test;
+
+import com.mybatis.dao.UserDaoImpl;
+import com.mybatis.entity.User;
+
+public class UserDaoImplTest {
+
+    private SqlSessionFactory sqlSessionFactory;
+
+    @Before
+    public void setUp() throws Exception {
+        String resource = "SqlMapConfig.xml";
+        InputStream inputStream = Resources.getResourceAsStream(resource);
+        sqlSessionFactory = new SqlSessionFactoryBuilder().build(inputStream);
+    }
+
+    @Test
+    public void findUserByIdTest() {
+        UserDaoImpl userDao = new UserDaoImpl(sqlSessionFactory);
+        User user = userDao.findUserById(1);
+        System.out.println(user);
+    }
+
+    @Test
+    public void findUserByNameTest() {
+        UserDaoImpl userDao = new UserDaoImpl(sqlSessionFactory);
+        List<User> list = userDao.findUserByName("小");
+        System.out.println(list);
+    }
+
+    @Test
+    public void insertUserTest() {
+        UserDaoImpl userDao = new UserDaoImpl(sqlSessionFactory);
+        User user = new User();
+        user.setUsername("张三丰");
+        user.setSex("1");
+        user.setBirthday(new Date());
+        user.setAddress("武当山");
+        userDao.insertUser(user);
+    }
+
+    @Test
+    public void deleteUserTest() {
+        UserDaoImpl userDao = new UserDaoImpl(sqlSessionFactory);
+        userDao.deleteUser(8);
+    }
+
+    @Test
+    public void updateUserTest() {
+        UserDaoImpl userDao = new UserDaoImpl(sqlSessionFactory);
+        User user = new User();
+        user.setId(1);
+        user.setUsername("王六");
+        user.setSex("2");
+        user.setAddress("天津");
+        user.setBirthday(new Date());
+        userDao.updateUser(user);
+    }
+}
+
+上面代码存在的问题：
+1. Dao接口中存在大量模板方法，能否把这些代码提出来，减少我们的工作量
+2. 调用sqlSession方法时将statement的id硬编码了
+3. 调用sqlSession传入的变量，由于sqlSession方法使用泛型，即使变量类型传入错误，在编译阶段也不报错，不利于程序开发
+所以我们带着这几个问题看看mapper代理开发的方法，是否能解决这些问题呢？
+
+mapper代理方法（只需要mapper接口，相当于dao接口）
+1、编写XXXmapper.xml的映射文件
+2、编写mapper接口需要遵循一些开发规范，MyBatis可以自动生成mapper接口实现类代理对象
+规范如下：
+(1).在XXXmapper.xml中namespace等于mapper接口地址；
+(2).XXXmapper.java接口中的方法和mapper.xml中的statement的Id一致。
+(3).mapper.java接口中的方法输入参数和mapper.xml中statement的parameterType指定的类型一致。
+(4).mapper.java接口中的方法的返回值类型和mapper.xml中statement的resultType指定的类型一致。
+参考博客详见：https://www.cnblogs.com/selene/p/4605191.html
+
+
