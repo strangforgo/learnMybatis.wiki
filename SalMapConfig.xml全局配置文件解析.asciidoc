@@ -1,0 +1,57 @@
+SqlMapConfig.xml配置文件的内容和配置顺序如下：
+
+properties(属性)
+settings(全局配置参数)
+typeAiases(类型别名)
+typeHandlers(类型处理器)
+objectFactory(对象工厂)
+plugins(插件)
+environments(环境集合属性对象)mappers(映射器)
+environment(环境子属性对象)
+transactionManager(事物管理)
+datesource(数据源
+mappers(映射器)
+
+
+
+
+1 properties属性：
+作用：将数据连接单独配置在db.properties中，只需要在SqlMapConfig.xml中加载db.properties的属性值，在SqlMapConfig.xml中就不需要对数据库连接参数进行硬编码。数据库连接参数只配置在db.properties中，方便对参数进行统一管理，其它xml可以引用该db.properties.
+
+db.properties的内容：
+jdbc.driver=com.mysql.jdbc.Driver
+jdbc.url=jdbc:mysql://localhost:3306/mybatis
+jdbc.username=root
+jdbc.password=root
+
+在SqlMapConfig.xml中加载db.properties
+<!-- 加载数据库文件db.properties -->
+<properties resource="db.properties">
+        <!-- properties中还可以配置一些属性名和属性值,此处的优先加载 -->
+        <!-- <property name="driver" value=""/> -->
+</properties>
+    <!-- 和spring整合后 environments配置将废除-->
+<environments default="development">
+   <environment id="development">
+        <!-- 使用jdbc事务管理,事务控制由mybatis管理-->
+            <transactionManager type="JDBC" />
+        <!-- 数据库连接池,由mybatis管理-->
+         <dataSource type="POOLED">
+                <property name="driver" value="${jdbc.driver}" />
+                <property name="url" value="${jdbc.url}" />
+                <property name="username" value="${jdbc.username}" />
+                <property name="password" value="${jdbc.password}" />
+          </dataSource>
+    </environment>
+</environments>
+
+2.settings全局参数配置
+MyBatis框架运行时可以调整一些运行参数。比如，开启二级缓存，开启延迟加载等等。全局参数会影响MyBatis的运行行为。
+
+3.typeAiases(别名)
+在mapper.xml中，定义很多的statement,statement需要parameter指定输入参数的类型、需要resultType指定输出结果的映射类型。如果在指定类型时输入类型全路径，不方便进行开发，可以针对parameterType或resultType指定的类型定义一些别名，在mapper.xml中通过别名定义，方便开发。
+
+4.typeHandlers(类型处理器)
+mybatis中通过typeHandlers完成jdbc类型和java类型的转换
+
+5.mappers（映射配置）
