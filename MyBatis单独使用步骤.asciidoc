@@ -1,0 +1,88 @@
+一、使用eclipse+maven构建项目
+1、导包
+要使用MyBatis,只需要将MyBatis-x.x.x.jar文件置于classpath中即可，在自己构建的项目中，maven依赖配置是这样的
+<dependency>
+     <groupId>org.mybatis</groupId>
+     <artifactId>mybatis</artifactId>
+     <version>3.4.6</version>
+</dependency>
+2、XML配置文件
+创建一个XML配置文件，XML配置文件中包含了对MyBatis系统的核心设置，包含：
+#数据库连接实例的数据源(DataSource)
+#决定事务作用域和控制方式的事务管理器(TransactionManager)
+#当然XML文件还可以配置很多
+下面是我在构建MyBatis项目的时候配置的XML文件
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE configuration PUBLIC "-//mybatis.org//DTD Config 3.0//EN" 
+	"http://www.mybatis.org/dtd/mybatis-3-config.dtd">
+<configuration>
+	<settings>
+		<!--该配置影响所有映射器中配置缓存的全局开关  -->
+		<setting name="cacheEnabled" value="false" />
+		
+		<!-- 允许JDBC支持自动生成主键，需要驱动兼容。如果没有设置为true，则这个设置强制使用自动生成主键，尽管一些驱动不能兼容但仍能正常工作 -->
+		<!--  <setting name="useGeneratedKeys" value="true" />-->
+		
+		<!-- 配置默认的执行器。SIMPLE是普通的执行器；REUSE会重用预处理语句；BATCH执行器将重用语句并执行批量更新 -->
+		<setting name="defaultExecutorType" value="REUSE" />
+		
+		<!--<setting name="jdbcTypeForNull" value="VARCHAR" />
+		<setting name="logImpl" value="STDOUT_LOGGING" />-->
+	</settings>
+	
+	<!-- 为SQL映射配置文件的parameterType和resultType来设置别名。别名默认为首字母小写。 -->
+	<typeAliases>
+		<typeAlias alias = "User" type = "org.chenhui.MyBatisReading.User" />
+	</typeAliases>
+
+	<!-- environment 元素体中包含了事务管理和连接池的配置 -->
+    <environments default="development">
+        <environment id="development">
+            <transactionManager type="JDBC"/>
+            <!-- DBCP数据源 -->
+            <dataSource type="com.itiis.client.dataSource.DBCPDataSourceFactory">
+            	<property name = "driverClassName" value = "oracle.jdbc.driver.OracleDriver" />
+				<property name = "url" value = "jdbc:oracle:thin:@99.13.44.248:1521:IICPUNIT" />
+				<property name = "username" value = "IICPUser" />
+				<property name = "password" value = "IICPUser" />
+				
+				<!-- 连接池的最大值 -->
+				<property name = "maxActive" value = "200" />
+				<!-- 最大空闲值，当经过一个高峰时间后，连接池可以慢慢将已经用不到的链接慢慢释放一部分，一直减少到maxIdle为止 -->
+				<property name = "maxIdle" value = "3" />
+				<property name = "maxWait" value = "30" />               
+            </dataSource>
+        </environment>
+    </environments>
+    
+	<mappers>
+		<mapper resource = "resources/UserMapper.xml"
+	</mappers>
+</configuration>
+
+3.创建一个接口类
+package org.chenhui.MyBatisReading;
+
+public interface UserMapper {
+	public void insertUser(User user);
+	public User getUser(Integer id);
+	
+}
+4.创建这个接口类的***Mapper.xml，包含了SQL代码和映射定义信息，在自建项目中定义如下
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- 这里namespace必须是UserMapper接口的路径，不然得时候要报错 -->
+<mapper namespace="org.chenhui.MyBatisReading.UserMapper">
+   
+    <!-- 这里sql结尾不能加分号，否则报"ORA-00911"的错误 -->
+    <insert id="insertUser" parameterType="User">
+        insert into user(id,name,age) value(#{id},#{name},#{age})
+    </insert>
+    
+    <!--这里的id必须和UserMapper接口中的接口方法名相同，不然运行的时候也要报错 -->
+    <select id="getUser" parameterType="User" resultType="java.lang.Integer">
+        select * from user where id = #{id}
+    </select>
+</mapper>
+4.创建SqlSessionFactory 使用单例，全局唯一
